@@ -1,0 +1,502 @@
+<meta charset="utf-8">
+<title>Census Income Predictor</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,500..800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a survey-form workbench. Form fields on the left, the model's answer on the right; evidence sections follow. */
+:root {
+  --bg: #eef1f5; --surface: #ffffff; --sunk: #f6f8fb; --ink: #13233b; --muted: #5b6b81; --line: #d3dbe5;
+  --accent: #1f5ccf; --accent-soft: #dde7fb; --low: #7f8ea4; --low-soft: #e6eaf0; --warn: #c4511b; --warn-soft: #fbe6dc; --good: #17835a;
+  --display: "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0c121c; --surface: #131c2a; --sunk: #0f1722; --ink: #e5ebf4; --muted: #95a4b9; --line: #263247;
+  --accent: #6f9dff; --accent-soft: #1b2b4a; --low: #66768d; --low-soft: #1c2636; --warn: #f0895a; --warn-soft: #3a2218; --good: #4cc993; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0c121c; --surface: #131c2a; --sunk: #0f1722; --ink: #e5ebf4; --muted: #95a4b9; --line: #263247;
+  --accent: #6f9dff; --accent-soft: #1b2b4a; --low: #66768d; --low-soft: #1c2636; --warn: #f0895a; --warn-soft: #3a2218; --good: #4cc993; color-scheme: dark }
+
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 48px }
+.wrap { max-width: 1160px; margin: 0 auto }
+h1, h2, h3 { font-family: var(--display); font-stretch: 85%; text-wrap: balance; margin: 0; line-height: 1.1 }
+h1 { font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 800; letter-spacing: -0.01em }
+h2 { font-size: 1.6rem; font-weight: 750 }
+h3 { font-size: 1.05rem; font-weight: 700; font-stretch: 95% }
+p { margin: 0 }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums }
+.muted { color: var(--muted) }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted) }
+code { font-family: var(--mono); font-size: 0.9em; background: var(--sunk); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px }
+
+header.top { padding-block: 40px 28px; display: grid; gap: 14px; border-bottom: 2px solid var(--ink) }
+header.top .lede { max-width: 68ch; color: var(--muted); font-size: 1.02rem }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 22px; font-family: var(--mono); font-size: 12.5px; color: var(--muted) }
+.meta b { color: var(--ink); font-weight: 500 }
+nav.jump { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px }
+nav.jump a { font-size: 13px; color: var(--ink); text-decoration: none; border: 1px solid var(--line); background: var(--surface); padding: 4px 12px; border-radius: 99px }
+nav.jump a:hover { border-color: var(--accent); color: var(--accent) }
+
+section { padding-block: 40px 8px; display: grid; gap: 20px }
+.sec-head { display: grid; gap: 6px; max-width: 72ch }
+
+/* ---------- predictor ---------- */
+.bench { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start }
+@media (max-width: 880px) { .bench { grid-template-columns: minmax(0, 1fr) } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px }
+.form { padding: 18px; display: grid; gap: 16px }
+.form-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden }
+@media (max-width: 520px) { .fields { grid-template-columns: minmax(0, 1fr) } }
+.field { display: grid; gap: 4px; padding: 10px 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; background: var(--surface) }
+.field:focus-within { background: var(--sunk) }
+.field.wide { grid-column: 1 / -1 }
+.field label { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600 }
+.field label .col { font-family: var(--mono); font-weight: 400; font-size: 11px; color: var(--muted) }
+.field select, .field input[type=number] { width: 100%; font: inherit; font-size: 14px; color: var(--ink); background: transparent; border: 0; border-bottom: 1px dashed var(--line); padding: 3px 0; border-radius: 0 }
+.field select:focus, .field input:focus { outline: none; border-bottom: 1px solid var(--accent) }
+.range-row { display: flex; align-items: center; gap: 10px }
+.range-row input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent) }
+.range-row output { font-family: var(--mono); font-size: 14px; min-width: 3.5ch; text-align: right }
+details.adv { font-size: 13px; color: var(--muted) }
+details.adv summary { cursor: pointer }
+details.adv .field { border: 1px solid var(--line); border-radius: 6px; margin-top: 8px }
+
+button { font: inherit; cursor: pointer }
+.btn { font-size: 13px; font-weight: 600; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); padding: 7px 14px; border-radius: 6px }
+.btn.ghost { background: transparent; color: var(--ink); border-color: var(--line) }
+.btn:hover { opacity: 0.88 }
+.btn.ghost:hover { border-color: var(--ink); opacity: 1 }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+
+.actual { font-size: 13px; padding: 8px 12px; border-radius: 6px; background: var(--sunk); border: 1px dashed var(--line) }
+.actual b { font-weight: 600 }
+
+.result { padding: 20px; display: grid; gap: 22px; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px) }
+@media (max-width: 880px) { .result { position: static } }
+.verdict { display: grid; gap: 10px }
+.prob { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap }
+.prob .num { font-family: var(--display); font-stretch: 75%; font-weight: 800; font-size: clamp(3.4rem, 9vw, 4.6rem); line-height: 0.9; font-variant-numeric: tabular-nums; transition: color .2s }
+.prob .what { color: var(--muted); font-size: 14px; max-width: 22ch }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12.5px; font-weight: 500; padding: 3px 10px; border-radius: 99px; width: fit-content }
+.pill.hi { background: var(--accent-soft); color: var(--accent) }
+.pill.lo { background: var(--low-soft); color: var(--ink) }
+.pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor }
+.pill.lo::before { background: var(--low) }
+.meter { position: relative; height: 12px; border-radius: 99px; background: var(--low-soft); overflow: visible }
+.meter .fill { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--accent); transition: width .25s ease }
+.meter .tick { position: absolute; left: 50%; top: -5px; bottom: -5px; width: 2px; background: var(--ink) }
+.meter-labels { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; color: var(--muted) }
+
+.block-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 8px }
+.block-title small { color: var(--muted); font-size: 12px }
+.contrib { display: grid; gap: 5px }
+.crow { display: grid; grid-template-columns: 9.5em minmax(0, 1fr) 4.2em; align-items: center; gap: 8px; font-size: 13px }
+.crow .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.crow .track { position: relative; height: 14px }
+.crow .track::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--line) }
+.crow .bar { position: absolute; top: 2px; bottom: 2px; border-radius: 2px; transition: all .25s }
+.crow .bar.up { background: var(--accent) }
+.crow .bar.down { background: var(--low) }
+.crow .val { font-family: var(--mono); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px }
+.chip { font-size: 12.5px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--ink) }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+svg text { fill: var(--muted); font-family: var(--mono); font-size: 10.5px }
+.curve-wrap svg { width: 100%; height: auto; display: block }
+
+/* ---------- models ---------- */
+.models { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start }
+@media (max-width: 880px) { .models { grid-template-columns: minmax(0, 1fr) } }
+.leader { padding: 14px 18px 18px }
+.mrow { display: grid; grid-template-columns: 11.5em minmax(0, 1fr) 4.5em; align-items: center; gap: 10px; width: 100%; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--line); padding: 10px 6px; color: var(--ink); border-radius: 0 }
+.mrow:hover { background: var(--sunk) }
+.mrow[aria-pressed="true"] { background: var(--accent-soft) }
+.mrow .mname { font-weight: 600; font-size: 14px }
+.mrow .acc { font-family: var(--mono); font-size: 14px; text-align: right }
+.dotline { position: relative; height: 18px }
+.dotline::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line) }
+.dotline .dot { position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); transform: translate(-50%, -50%) }
+.mrow[aria-pressed="true"] .dot { background: var(--accent) }
+.dotline .base { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dashed var(--warn) }
+.axis { display: grid; grid-template-columns: 11.5em minmax(0, 1fr) 4.5em; gap: 10px; padding: 6px 6px 0 }
+.axis .ticks { position: relative; height: 16px; font-family: var(--mono); font-size: 11px; color: var(--muted) }
+.axis .ticks span { position: absolute; transform: translateX(-50%) }
+.legend-note { font-size: 12.5px; color: var(--muted); margin-top: 10px; display: flex; gap: 8px; align-items: center }
+.legend-note i { width: 0; height: 14px; border-left: 1.5px dashed var(--warn) }
+
+.cmcard { padding: 18px; display: grid; gap: 16px }
+.cm { display: grid; grid-template-columns: auto 1fr 1fr; gap: 4px; font-size: 13px }
+.cm .h { font-family: var(--mono); font-size: 11.5px; color: var(--muted); padding: 4px 6px; align-self: end }
+.cm .rh { font-family: var(--mono); font-size: 11.5px; color: var(--muted); padding: 0 8px 0 0; align-self: center; text-align: right }
+.cell { border-radius: 6px; padding: 12px; display: grid; gap: 2px; min-height: 84px; align-content: center }
+.cell .n { font-family: var(--display); font-stretch: 80%; font-weight: 750; font-size: 1.7rem; font-variant-numeric: tabular-nums; line-height: 1 }
+.cell .lab { font-size: 12px }
+.cell.ok { background: var(--accent-soft) }
+.cell.bad { background: var(--warn-soft) }
+.cell.bad .lab { color: var(--warn) }
+.stats { width: 100%; border-collapse: collapse; font-size: 13px }
+.stats th, .stats td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right }
+.stats th:first-child, .stats td:first-child { text-align: left }
+.stats th { font-weight: 600; font-size: 12px; color: var(--muted) }
+.stats td { font-family: var(--mono); font-variant-numeric: tabular-nums }
+.note { font-size: 13px; color: var(--muted); padding: 10px 12px; border-left: 3px solid var(--warn); background: var(--sunk); border-radius: 0 6px 6px 0 }
+
+/* ---------- data ---------- */
+.data-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; align-items: start }
+@media (max-width: 880px) { .data-grid { grid-template-columns: minmax(0, 1fr) } }
+.explore { padding: 18px; display: grid; gap: 14px }
+.bars { display: grid; gap: 4px }
+.brow { display: grid; grid-template-columns: 11em minmax(0, 1fr) 3.6em 4.6em; gap: 8px; align-items: center; font-size: 13px }
+@media (max-width: 520px) { .brow { grid-template-columns: 8.5em minmax(0, 1fr) 3.4em } .brow .cnt { display: none } }
+.brow .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.brow .track { position: relative; height: 16px; background: var(--sunk); border-radius: 3px }
+.brow .bar { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 3px; transition: width .3s }
+.brow .avg { position: absolute; top: -2px; bottom: -2px; border-left: 1.5px dashed var(--ink); opacity: .6 }
+.brow .rate { font-family: var(--mono); font-size: 12.5px; text-align: right }
+.brow .cnt { font-family: var(--mono); font-size: 11.5px; color: var(--muted); text-align: right }
+.side { display: grid; gap: 20px }
+.funnel { padding: 18px; display: grid; gap: 12px }
+.fstep { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; font-size: 13px; padding-bottom: 10px; border-bottom: 1px solid var(--line) }
+.fstep:last-child { border-bottom: 0; padding-bottom: 0 }
+.fstep .rows { font-family: var(--mono); text-align: right }
+.fstep .drop { font-family: var(--mono); font-size: 11.5px; color: var(--warn); text-align: right; grid-column: 2 }
+.imp { padding: 18px; display: grid; gap: 12px }
+
+footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); display: grid; gap: 6px; max-width: 80ch }
+.loading { padding: 40px; text-align: center; color: var(--muted) }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <span class="eyebrow">Internship project · Classification with scikit-learn</span>
+    <h1>Census Income Predictor</h1>
+    <p class="lede">Describe a worker and a Gradient Boosting model predicts whether they earned more than $50,000 a year. It was trained on 48,422 adults from the 1994 US Census, and it reached 86.9% accuracy on held-out data, the best of the six models compared.</p>
+    <div class="meta">
+      <span>Dataset <b>UCI Adult (1994 CPS)</b></span>
+      <span>Split <b>80 / 20, stratified, random_state=23</b></span>
+      <span>Best model <b>GradientBoostingClassifier</b></span>
+    </div>
+    <nav class="jump"><a href="#predict">Predictor</a><a href="#models">Model comparison</a><a href="#data">The data</a></nav>
+  </header>
+
+  <section id="predict">
+    <div class="sec-head">
+      <h2>Try a profile</h2>
+      <p class="muted">Every change reruns all 100 trees of the model in your browser. Start from a real person in the test set, or edit the fields.</p>
+    </div>
+    <div class="bench">
+      <form class="panel form" id="form" autocomplete="off">
+        <div class="form-bar">
+          <span class="eyebrow">Worker profile</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn" id="sample">Load a real person</button>
+            <button type="button" class="btn ghost" id="reset">Reset to typical</button>
+          </div>
+        </div>
+        <div class="actual" id="actual" hidden></div>
+        <div class="fields" id="fields"><div class="loading">Loading model…</div></div>
+        <details class="adv">
+          <summary>Census sampling weight (<code>fnlwgt</code>)</summary>
+          <div class="field">
+            <label for="f-fnlwgt">Final weight <span class="col">fnlwgt</span></label>
+            <input type="number" id="f-fnlwgt" min="12000" max="1500000" step="1000">
+            <p style="font-size:12px">This is how many people the Census Bureau thinks each row represents. It isn't about the person, but the notebook kept it as a feature, so the model expects a value. The default is the median.</p>
+          </div>
+        </details>
+      </form>
+
+      <div class="panel result" aria-live="polite">
+        <div class="verdict">
+          <span class="eyebrow">Model output</span>
+          <div class="prob"><span class="num mono" id="pnum">–</span><span class="what">chance this person earns <b>more than $50K</b></span></div>
+          <div class="meter" aria-hidden="true"><div class="fill" id="pfill" style="width:0"></div><div class="tick"></div></div>
+          <div class="meter-labels"><span>0%</span><span>50% decision line</span><span>100%</span></div>
+          <span class="pill lo" id="pill">Predicted ≤50K</span>
+        </div>
+        <div>
+          <div class="block-title"><h3>What drove this prediction</h3><small>vs. the most common answer for each field</small></div>
+          <div class="contrib" id="contrib"></div>
+        </div>
+        <div>
+          <div class="block-title"><h3>What if this changed?</h3><small id="curve-note"></small></div>
+          <div class="chips" id="curve-chips" role="group" aria-label="Field to vary"></div>
+          <div class="curve-wrap" id="curve"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="models">
+    <div class="sec-head">
+      <h2>Six models, one test set</h2>
+      <p class="muted">Each model was trained on the same 38,737 rows and scored on the same 9,685 held-out rows. Choose a model to see its confusion matrix.</p>
+    </div>
+    <div class="models">
+      <div class="panel leader">
+        <div id="mrows"></div>
+        <div class="axis"><span></span><div class="ticks" id="mticks"></div><span></span></div>
+        <div class="legend-note"><i></i><span id="baseline-note"></span></div>
+      </div>
+      <div class="panel cmcard" id="cmcard"></div>
+    </div>
+    <p class="note">This fixes a bug in the original notebook. The Gradient Boosting and Random Forest cells printed <code>results</code>, the Naive Bayes matrix, instead of <code>result</code>, so both showed Naive Bayes numbers. The matrices above were recomputed for each model.</p>
+  </section>
+
+  <section id="data">
+    <div class="sec-head">
+      <h2>What the data says</h2>
+      <p class="muted">Only 24% of people in the cleaned dataset earn more than $50K, so a model has to beat 76% just by always guessing "no". The bars show the share of people earning more than $50K in each group. The dashed line marks the overall 24%.</p>
+    </div>
+    <div class="data-grid">
+      <div class="panel explore">
+        <div class="chips" id="dim-chips" role="group" aria-label="Group by"></div>
+        <div class="bars" id="bars"></div>
+      </div>
+      <div class="side">
+        <div class="panel funnel" id="funnel"><h3>Cleaning steps</h3></div>
+        <div class="panel imp"><h3>Which inputs the model relies on</h3><p class="muted" style="font-size:13px">Gradient Boosting feature importance. The values add up to 100%.</p><div class="bars" id="imp"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>The notebook was rerun on the public UCI Adult dataset with the same cleaning steps, label encoding, min-max scaling and train/test split. Every accuracy matches the original notebook to the fourth decimal, except Random Forest, which has no fixed seed. The predictor uses the Gradient Boosting model, exported tree by tree to JSON. Its probabilities match scikit-learn to within 10<sup>−9</sup>.</p>
+    <p>The data comes from 1994, so the $50K line is in 1994 dollars. The model learns patterns from that sample, including its gaps by gender and race. Use it to understand the data, not to judge anyone.</p>
+  </footer>
+</div>
+
+<!-- model.js sets window.MODEL_DATA so the page also works when opened straight from disk (file://), where fetch() is blocked -->
+<script src="model.js"></script>
+<script>
+(async function () {
+  let M = window.MODEL_DATA;
+  if (!M) {
+    try { M = await (await fetch("model.json")).json(); }
+    catch (e) { document.getElementById("fields").innerHTML = '<div class="loading">Couldn\'t load the model. Keep model.js in the same folder as index.html, then reload the page.</div>'; return; }
+  }
+
+  const $ = (id) => document.getElementById(id);
+  const pct = (v, d = 0) => (v * 100).toFixed(d) + "%";
+  const FEAT = M.features;
+  const LABEL = { "age": "Age", "workclass": "Employer type", "fnlwgt": "Sampling weight", "educational-num": "Education",
+    "marital-status": "Marital status", "occupation": "Occupation", "relationship": "Relationship in household", "race": "Race",
+    "gender": "Gender", "capital-gain": "Capital gains ($)", "capital-loss": "Capital losses ($)", "hours-per-week": "Hours per week", "native-country": "Country of birth" };
+  const nice = (s) => String(s).replace(/-/g, " ").replace("civ spouse", "civilian spouse").replace("AF spouse", "Armed Forces spouse")
+    .replace("NotListed", "Not listed").replace("Self emp not inc", "Self-employed").replace("Self emp inc", "Self-employed (incorporated)")
+    .replace("Prof specialty", "Professional specialty").replace("Exec managerial", "Executive / managerial").replace("Adm clerical", "Administrative / clerical")
+    .replace("Machine op inspct", "Machine operator / inspector").replace("Priv house serv", "Private household service").replace("Protective serv", "Protective service")
+    .replace("Amer Indian Eskimo", "American Indian / Eskimo").replace("Asian Pac Islander", "Asian / Pacific Islander").replace(/^South$/, "South (as recorded)").replace(/^Hong$/, "Hong Kong").replace(/^\?$/, "Not recorded").replace("Outlying US(Guam USVI etc)", "US territories");
+  const TYPICAL = { "age": 37, "workclass": "Private", "fnlwgt": M.fnlwgtMedian, "educational-num": 10, "marital-status": "Married-civ-spouse",
+    "occupation": "Prof-specialty", "relationship": "Husband", "race": "White", "gender": "Male", "capital-gain": 0, "capital-loss": 0,
+    "hours-per-week": 40, "native-country": "United-States" };
+  const TYPICAL_TEXT = { "educational-num": "Some college", "age": "37", "hours-per-week": "40", "capital-gain": "$0", "capital-loss": "$0" };
+
+  // ---------- model ----------
+  function predict(rec) {
+    const x = FEAT.map((f, i) => {
+      const raw = M.encoders[f] ? M.encoders[f].indexOf(rec[f]) : Number(rec[f]);
+      const lo = M.scaler.min[i], hi = M.scaler.max[i];
+      return Math.fround((raw - lo) / (hi - lo)); // sklearn trees compare in float32
+    });
+    let s = M.gb.prior;
+    for (const t of M.gb.trees) {
+      let n = 0;
+      while (t.l[n] !== -1) n = x[t.f[n]] <= t.t[n] ? t.l[n] : t.r[n];
+      s += M.gb.lr * t.v[n];
+    }
+    return 1 / (1 + Math.exp(-s));
+  }
+
+  // ---------- form ----------
+  const ranges = { "age": [17, 75, 1], "educational-num": [1, 16, 1], "hours-per-week": [1, 99, 1] };
+  const order = ["age", "educational-num", "hours-per-week", "workclass", "occupation", "marital-status", "relationship", "gender", "race", "native-country", "capital-gain", "capital-loss"];
+  const fieldsEl = $("fields"); fieldsEl.innerHTML = "";
+  for (const f of order) {
+    const div = document.createElement("div");
+    div.className = "field" + (f === "native-country" ? " wide" : "");
+    let ctl;
+    if (ranges[f]) {
+      const [a, b, s] = ranges[f];
+      ctl = `<div class="range-row"><input type="range" id="f-${f}" min="${a}" max="${b}" step="${s}"><output id="o-${f}"></output></div>`;
+      if (f === "educational-num") ctl += `<span class="muted" style="font-size:12.5px" id="edu-name"></span>`;
+    } else if (M.encoders[f]) {
+      const opts = M.encoders[f].map((v) => [v, nice(v)]);
+      if (f !== "gender") opts.sort((p, q) => p[1].localeCompare(q[1]));
+      ctl = `<select id="f-${f}">${opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>`;
+    } else {
+      ctl = `<input type="number" id="f-${f}" min="0" max="${f === "capital-gain" ? 99999 : 4356}" step="100">`;
+    }
+    div.innerHTML = `<label for="f-${f}">${LABEL[f]} <span class="col">${f}</span></label>${ctl}`;
+    fieldsEl.appendChild(div);
+  }
+
+  function readForm() {
+    const r = {};
+    for (const f of FEAT) {
+      const el = $("f-" + f); let v = el.value;
+      if (!M.encoders[f]) { v = Number(v); if (!isFinite(v)) v = TYPICAL[f]; const i = FEAT.indexOf(f); v = Math.min(Math.max(v, M.scaler.min[i]), M.scaler.max[i]); }
+      r[f] = v;
+    }
+    return r;
+  }
+  function writeForm(rec) { for (const f of FEAT) $("f-" + f).value = rec[f]; }
+
+  // ---------- result rendering ----------
+  let curveFeat = "age";
+  const CURVES = {
+    "age": { pts: Array.from({ length: 59 }, (_, i) => 17 + i), fmt: (v) => v, label: "Age" },
+    "educational-num": { pts: Array.from({ length: 16 }, (_, i) => i + 1), fmt: (v) => v, label: "Education" },
+    "hours-per-week": { pts: Array.from({ length: 99 }, (_, i) => i + 1), fmt: (v) => v, label: "Hours" },
+    "capital-gain": { pts: [0, 500, 1000, 2000, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000, 7500, 8000, 9000, 10000, 12500, 15000, 20000, 30000, 50000], fmt: (v) => v >= 1000 ? "$" + v / 1000 + "k" : "$" + v, label: "Capital gains" },
+    "capital-loss": { pts: Array.from({ length: 45 }, (_, i) => i * 100), fmt: (v) => "$" + v, label: "Capital losses" },
+  };
+  const chipBox = $("curve-chips");
+  for (const f of Object.keys(CURVES)) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = CURVES[f].label; b.dataset.f = f;
+    b.onclick = () => { curveFeat = f; update(); }; chipBox.appendChild(b);
+  }
+
+  function drawCurve(rec, p) {
+    const C = CURVES[curveFeat];
+    const ys = C.pts.map((v) => predict({ ...rec, [curveFeat]: v }));
+    const W = 460, H = 170, L = 34, R = 10, T = 10, B = 26;
+    const xmin = C.pts[0], xmax = C.pts[C.pts.length - 1];
+    const sx = (v) => L + (v - xmin) / (xmax - xmin) * (W - L - R), sy = (v) => T + (1 - v) * (H - T - B);
+    const line = C.pts.map((v, i) => `${i ? "L" : "M"}${sx(v).toFixed(1)},${sy(ys[i]).toFixed(1)}`).join("");
+    const area = line + `L${sx(xmax)},${sy(0)}L${sx(xmin)},${sy(0)}Z`;
+    const cur = Math.min(Math.max(Number(rec[curveFeat]), xmin), xmax);
+    const xt = [xmin, xmin + (xmax - xmin) / 2, xmax].map((v) => curveFeat === "capital-gain" ? v : Math.round(v));
+    $("curve").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Probability of earning more than $50K as ${C.label} changes">
+      ${[0, 0.5, 1].map((g) => `<line x1="${L}" x2="${W - R}" y1="${sy(g)}" y2="${sy(g)}" stroke="var(--line)" ${g === 0.5 ? 'stroke-dasharray="4 3" stroke="var(--muted)"' : ""}/><text x="${L - 6}" y="${sy(g) + 3.5}" text-anchor="end">${g * 100}%</text>`).join("")}
+      <path d="${area}" fill="var(--accent-soft)" stroke="none"/>
+      <path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+      <line x1="${sx(cur)}" x2="${sx(cur)}" y1="${T}" y2="${H - B}" stroke="var(--ink)" stroke-width="1" opacity=".5"/>
+      <circle cx="${sx(cur)}" cy="${sy(p)}" r="5" fill="var(--ink)" stroke="var(--surface)" stroke-width="2"/>
+      ${xt.map((v, i) => `<text x="${sx(v)}" y="${H - 8}" text-anchor="${["start", "middle", "end"][i]}">${C.fmt(v)}</text>`).join("")}
+    </svg>`;
+    $("curve-note").textContent = "dot = this profile";
+    for (const b of chipBox.children) b.setAttribute("aria-pressed", String(b.dataset.f === curveFeat));
+  }
+
+  function drawContrib(rec, p) {
+    const rows = FEAT.filter((f) => f !== "fnlwgt").map((f) => {
+      const d = p - predict({ ...rec, [f]: TYPICAL[f] });
+      return { f, d, same: String(rec[f]) === String(TYPICAL[f]) };
+    }).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 6);
+    const maxAbs = Math.max(0.15, ...rows.map((r) => Math.abs(r.d)));
+    $("contrib").innerHTML = rows.map((r) => {
+      const w = Math.abs(r.d) / maxAbs * 50;
+      const val = r.same ? "typical" : (r.d >= 0 ? "+" : "−") + Math.abs(r.d * 100).toFixed(1);
+      const v = M.encoders[r.f] ? nice(rec[r.f]) : (r.f === "educational-num" ? M.eduNames[rec[r.f]] : rec[r.f]);
+      const tv = TYPICAL_TEXT[r.f] || nice(TYPICAL[r.f]);
+      return `<div class="crow" title="${LABEL[r.f]}: ${v}. Typical value: ${tv}. Change in probability: ${val} points">
+        <span class="name">${LABEL[r.f].replace(" ($)", "")}</span>
+        <span class="track"><span class="bar ${r.d >= 0 ? "up" : "down"}" style="${r.d >= 0 ? `left:50%;width:${w}%` : `left:${50 - w}%;width:${w}%`}"></span></span>
+        <span class="val muted">${val}</span></div>`;
+    }).join("") + `<div class="meter-labels" style="margin-top:4px"><span>← lowers the chance</span><span>raises it →</span></div>`;
+  }
+
+  function update() {
+    const rec = readForm();
+    for (const f of Object.keys(ranges)) $("o-" + f).textContent = rec[f];
+    $("edu-name").textContent = M.eduNames[rec["educational-num"]];
+    const p = predict(rec);
+    $("pnum").textContent = pct(p);
+    $("pnum").style.color = p >= 0.5 ? "var(--accent)" : "var(--ink)";
+    $("pfill").style.width = pct(p, 2);
+    const pill = $("pill"); pill.className = "pill " + (p >= 0.5 ? "hi" : "lo"); pill.textContent = p >= 0.5 ? "Predicted >50K" : "Predicted ≤50K";
+    drawContrib(rec, p); drawCurve(rec, p);
+    return p;
+  }
+
+  let current = null;
+  $("form").addEventListener("input", () => { if (current) { current = null; $("actual").hidden = true; } update(); });
+  $("form").addEventListener("submit", (e) => e.preventDefault());
+  $("reset").onclick = () => { current = null; $("actual").hidden = true; writeForm(TYPICAL); update(); };
+  $("sample").onclick = () => {
+    let s; do { s = M.samples[Math.floor(Math.random() * M.samples.length)]; } while (s === current);
+    current = s; writeForm(s); const p = update();
+    const pred = p >= 0.5 ? ">50K" : "<=50K", ok = pred === s.income;
+    const el = $("actual"); el.hidden = false;
+    el.innerHTML = `Real person from the test set. Census answer: <b>${s.income.replace("<=", "≤")}</b>. The model was <b style="color:${ok ? "var(--good)" : "var(--warn)"}">${ok ? "right" : "wrong"}</b> about this one.`;
+  };
+
+  // start with a real, interesting example (a correctly predicted >50K person)
+  const start = M.samples.find((s) => s.income === ">50K" && predict(s) > 0.6 && s["capital-gain"] === 0) || TYPICAL;
+  writeForm(start);
+  if (start !== TYPICAL) { current = start; const p = update(); $("actual").hidden = false;
+    $("actual").innerHTML = `Real person from the test set. Census answer: <b>&gt;50K</b>. The model was <b style="color:var(--good)">right</b> about this one.`; }
+  else update();
+
+  // ---------- models ----------
+  const ms = [...M.metrics].sort((a, b) => b.accuracy - a.accuracy);
+  const cm0 = ms[0].cm, total = cm0[0][0] + cm0[0][1] + cm0[1][0] + cm0[1][1];
+  const baseAcc = (cm0[0][0] + cm0[0][1]) / total;
+  const A0 = 0.74, A1 = 0.90, ax = (v) => (v - A0) / (A1 - A0) * 100;
+  let selModel = "Gradient Boosting";
+  function drawModels() {
+    $("mrows").innerHTML = ms.map((m) => `<button type="button" class="mrow" data-m="${m.name}" aria-pressed="${m.name === selModel}">
+      <span class="mname">${m.name}</span>
+      <span class="dotline"><span class="base" style="left:${ax(baseAcc)}%"></span><span class="dot" style="left:${ax(m.accuracy)}%"></span></span>
+      <span class="acc">${pct(m.accuracy, 1)}</span></button>`).join("");
+    for (const b of $("mrows").children) b.onclick = () => { selModel = b.dataset.m; drawModels(); };
+    const m = M.metrics.find((x) => x.name === selModel), [[tn, fp], [fn, tp]] = m.cm;
+    $("cmcard").innerHTML = `<div class="block-title" style="margin:0"><h3>${m.name}</h3><small class="mono">${tn + fp + fn + tp} test rows</small></div>
+      <div class="cm">
+        <span></span><span class="h">Predicted ≤50K</span><span class="h">Predicted &gt;50K</span>
+        <span class="rh">Actual<br>≤50K</span>
+        <div class="cell ok"><span class="n">${tn.toLocaleString()}</span><span class="lab">correctly ≤50K</span></div>
+        <div class="cell bad"><span class="n">${fp.toLocaleString()}</span><span class="lab">false alarms</span></div>
+        <span class="rh">Actual<br>&gt;50K</span>
+        <div class="cell bad"><span class="n">${fn.toLocaleString()}</span><span class="lab">missed high earners</span></div>
+        <div class="cell ok"><span class="n">${tp.toLocaleString()}</span><span class="lab">correctly &gt;50K</span></div>
+      </div>
+      <table class="stats"><thead><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead><tbody>
+        ${["≤50K", ">50K"].map((c, i) => `<tr><td style="font-family:var(--body)">${c}</td><td>${m.precision[i].toFixed(2)}</td><td>${m.recall[i].toFixed(2)}</td><td>${m.f1[i].toFixed(2)}</td></tr>`).join("")}
+      </tbody></table>
+      <p class="muted" style="font-size:13px">It finds <b style="color:var(--ink)">${pct(m.recall[1])}</b> of the people who really earn more than $50K. When it predicts &gt;50K, it is right <b style="color:var(--ink)">${pct(m.precision[1])}</b> of the time.</p>`;
+  }
+  $("mticks").innerHTML = [0.74, 0.78, 0.82, 0.86, 0.90].map((v) => `<span style="left:${ax(v)}%">${v * 100}%</span>`).join("");
+  $("baseline-note").textContent = `Always guessing ≤50K scores ${pct(baseAcc, 1)}. Accuracy axis runs from 74% to 90%.`;
+  drawModels();
+
+  // ---------- data explorer ----------
+  const E = M.eda, overall = E.classBalance[">50K"] / (E.classBalance[">50K"] + E.classBalance["<=50K"]);
+  const DIMS = {
+    "Education": E.byEducation.map((d) => ({ name: d.label, n: d.n, rate: d.rate })),
+    "Age": E.byAge.map((d) => ({ name: `${d.k}–${d.k + 4}`, n: d.n, rate: d.rate })),
+    "Hours / week": E.byHours.map((d) => ({ name: d.k, n: d.n, rate: d.rate })),
+    "Occupation": E.byOccupation.map((d) => ({ name: nice(d.k), n: d.n, rate: d.rate })),
+    "Marital status": E.byMarital.map((d) => ({ name: nice(d.k), n: d.n, rate: d.rate })),
+    "Employer type": E.byWorkclass.map((d) => ({ name: nice(d.k), n: d.n, rate: d.rate })),
+    "Gender": E.byGender.map((d) => ({ name: d.k, n: d.n, rate: d.rate })),
+    "Race": E.byRace.map((d) => ({ name: nice(d.k), n: d.n, rate: d.rate })),
+  };
+  let dim = "Education";
+  const dc = $("dim-chips");
+  for (const k of Object.keys(DIMS)) { const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = k; b.onclick = () => { dim = k; drawDim(); }; dc.appendChild(b); }
+  function drawDim() {
+    for (const b of dc.children) b.setAttribute("aria-pressed", String(b.textContent === dim));
+    $("bars").innerHTML = `<div class="brow muted" style="font-size:11.5px"><span>${dim}</span><span>Share earning &gt;$50K (0–100%)</span><span class="rate">rate</span><span class="cnt">people</span></div>` +
+      DIMS[dim].map((d) => `<div class="brow"><span class="name" title="${d.name}">${d.name}</span>
+        <span class="track"><span class="bar" style="width:${d.rate * 100}%"></span><span class="avg" style="left:${overall * 100}%"></span></span>
+        <span class="rate">${pct(d.rate)}</span><span class="cnt">${d.n.toLocaleString()}</span></div>`).join("");
+  }
+  drawDim();
+
+  // ---------- funnel & importance ----------
+  $("funnel").innerHTML += M.funnel.map((s, i) => `<div class="fstep"><span>${s.step}</span><span class="rows">${s.rows.toLocaleString()}</span>
+    ${i ? `<span class="drop">−${(M.funnel[i - 1].rows - s.rows).toLocaleString()}</span>` : ""}</div>`).join("") +
+    `<p class="muted" style="font-size:12.5px">The redundant <code>education</code> text column was dropped. Missing values (<code>?</code>) became “Others” for occupation and “NotListed” for employer type.</p>`;
+  const imps = Object.entries(M.importances).sort((a, b) => b[1] - a[1]);
+  $("imp").innerHTML = imps.map(([f, v]) => `<div class="brow" style="grid-template-columns:9em minmax(0,1fr) 3.6em"><span class="name">${LABEL[f].replace(" ($)", "")}</span>
+    <span class="track"><span class="bar" style="width:${v / imps[0][1] * 100}%;background:var(--ink)"></span></span><span class="rate">${pct(v, 1)}</span></div>`).join("");
+})();
+</script>
